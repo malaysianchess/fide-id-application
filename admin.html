@@ -1266,6 +1266,7 @@ function renderRoPendingView() {
           </div>
           
           <div class="d-flex justify-content-end" id="btn-group-${r.rowIndex}">
+            <button class="btn btn-outline-warning text-dark" onclick="revertToStateAdmin(${r.rowIndex}, 'VERIFY_TAB')">Revert to State Admin</button>
             <button class="btn btn-outline-danger me-2" onclick="submitRo(${r.rowIndex}, 'REJECTED')">Reject Application</button>
             <button class="btn btn-success px-4" onclick="submitRo(${r.rowIndex}, 'APPROVED', ${hasDupe})">Verify & Approve</button>
           </div>
@@ -1374,7 +1375,7 @@ function renderRoAssignmentView() {
           </div>
           <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top" id="secondary-btn-group-${r.rowIndex}">
             <button type="button" class="btn btn-outline-warning text-dark btn-sm" onclick="revertToStateAdmin(${r.rowIndex}, 'ASSIGN_TAB')">Revert to State Admin</button>
-            <button type="button" class="btn btn-outline-danger btn-sm" onclick="submitRo(${r.rowIndex}, 'REJECTED')">Reject Application</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="rejectFromAssignTab(${r.rowIndex})">Reject Application</button>
           </div>
         </div>
       </div>
@@ -1669,6 +1670,107 @@ function submitPrecheckTx(rowIndex) {
       btn.innerHTML = originalHtml;
     }
     alert("Connection error: " + err.message);
+  });
+}
+
+function revertToStateAdmin(rowIndex, sourceTab) {
+  const token = getToken();
+  const record = (currentData.records || []).find(r => !r.isArchived && r.rowIndex === rowIndex);
+  if (!record) return;
+
+  if (sourceTab === 'ASSIGN_TAB') {
+    if (!confirm(`⚠️ WARNING: Revert "${record.fullName}" back to State Admin?\nThis will reset both RO Status and State Admin Status to PENDING.`)) return;
+    if (!confirm(`⚠️ FINAL CONFIRMATION: Are you sure you want to send this verified application back to ${record.state} State Admin?`)) return;
+  } else {
+    if (!confirm(`⚠️ Revert "${record.fullName}" back to ${record.state} State Admin (sets State Status to PENDING)?`)) return;
+  }
+
+  const remarks = (document.getElementById(`rorem-${rowIndex}`)?.value || record.roRemarks || '').trim();
+  const revertNote = remarks ? `[Reverted by RO] ${remarks}` : '[Reverted to State Admin by RO]';
+
+  const btnGroup = document.getElementById(`btn-group-${rowIndex}`);
+  if (btnGroup) btnGroup.innerHTML = `<span class="spinner-border spinner-border-sm text-warning"></span> Reverting...`;
+
+  removeCardLocally(rowIndex, () => {
+    const idx = currentData.records.findIndex(r => !r.isArchived && r.rowIndex === rowIndex);
+    if (idx !== -1) {
+      currentData.records[idx].stateStatus = 'PENDING';
+      currentData.records[idx].roStatus = 'PENDING';
+      currentData.records[idx].roRemarks = revertNote;
+    }
+  });
+
+  if (sourceTab === 'ASSIGN_TAB') {
+    callApi({
+      action: 'updateRoReview',
+      token: token,
+      rowIndex: rowIndex,
+      status: 'PENDING',
+      remarks: revertNote,
+      transactionNo: record.transactionNo || '',
+      ic: record.icNo,
+      fullName: record.fullName,
+      timestamp: record.timestamp
+    }, () => {});
+  }
+
+  callApi({
+    action: 'updateStateReview',
+    token: token,
+    rowIndex: rowIndex,
+    status: 'PENDING',
+    remarks: revertNote,
+    ic: record.icNo,
+    fullName: record.fullName,
+    timestamp: record.timestamp
+  }, res => {
+    if (!res.success) {
+      alert("Error reverting record: " + res.error);
+      fetchDashboardData();
+    }
+  });
+}
+
+function rejectFromAssignTab(rowIndex) {
+  const token = getToken();
+  const record = (currentData.records || []).find(r => !r.isArchived && r.rowIndex === rowIndex);
+  if (!record) return;
+
+  if (!confirm(`⚠️ WARNING: Are you sure you want to REJECT "${record.fullName}" (${record.state}) at the FIDE ID assignment stage?`)) return;
+  if (!confirm(`⚠️ FINAL CONFIRMATION: Confirm permanent rejection for "${record.fullName}"?`)) return;
+
+  const reasonInput = prompt("Enter rejection reason / remarks (optional):", record.roRemarks || "");
+  if (reasonInput === null) return;
+  const reason = reasonInput.trim();
+
+  const btnGroup = document.getElementById(`btn-group-${rowIndex}`);
+  if (btnGroup) btnGroup.innerHTML = `<span class="spinner-border spinner-border-sm text-danger"></span> Rejecting...`;
+
+  removeCardLocally(rowIndex, () => {
+    const idx = currentData.records.findIndex(r => !r.isArchived && r.rowIndex === rowIndex);
+    if (idx !== -1) {
+      currentData.records[idx].roStatus = 'REJECTED';
+      currentData.records[idx].roRemarks = reason;
+      currentData.records[idx].roActionTime = formatDateToYMD(new Date(), true);
+      currentData.records[idx].roReviewer = currentData.user.name;
+    }
+  });
+
+  callApi({
+    action: 'updateRoReview',
+    token: token,
+    rowIndex: rowIndex,
+    status: 'REJECTED',
+    remarks: reason,
+    transactionNo: record.transactionNo || '',
+    ic: record.icNo,
+    fullName: record.fullName,
+    timestamp: record.timestamp
+  }, res => {
+    if (!res.success) {
+      alert("Error rejecting record: " + res.error);
+      fetchDashboardData();
+    }
   });
 }
   
