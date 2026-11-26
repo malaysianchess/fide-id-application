@@ -1190,7 +1190,7 @@ function renderRoPendingView() {
           <span class="badge badge-state">${r.state}</span>
           ${isPrechecked ? '<span class="badge badge-precheck ms-1">✔️ Pre-checked Tx Available</span>' : ''}
           ${hasDupe ? '<span class="badge badge-duplicate ms-1">⚠️ IC Duplicate</span>' : ''}
-          <div class="text-muted small mt-1">State OK: ${formatDateToYMD(r.stateActionTime, true)} | IC: ${r.icNo}</div>
+          <div class="text-muted small mt-1">State OK: ${formatDateToYMD(r.timestamp, true)} | IC: ${r.icNo}</div>
         </div>
         <button class="btn btn-outline-primary btn-sm" id="toggle-btn-${cardKey}" type="button">View Details ▼</button>
       </div>
