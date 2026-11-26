@@ -1372,6 +1372,10 @@ function renderRoAssignmentView() {
               <button class="btn btn-primary w-100 py-2" onclick="submitFide(${r.rowIndex})">Save FIDE ID</button>
             </div>
           </div>
+          <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top" id="secondary-btn-group-${r.rowIndex}">
+            <button type="button" class="btn btn-outline-warning text-dark btn-sm" onclick="revertToStateAdmin(${r.rowIndex}, 'ASSIGN_TAB')">Revert to State Admin</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="rejectFromAssignTab(${r.rowIndex})">Reject Application</button>
+          </div>
         </div>
       </div>
     </div>`;
