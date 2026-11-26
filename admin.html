@@ -842,6 +842,7 @@ function renderStatePendingView() {
     const icDupes = findIcDuplicates(r);
     const hasDupe = icDupes.length > 0;
     const cardKey = getCardKey(r);
+    const isRoReverted = Boolean(r.roRemarks && String(r.roRemarks).includes('[Reverted'));
 
     html += `
     <div class="record-card ${hasDupe ? 'border-danger' : ''}" id="card-${r.rowIndex}">
@@ -850,6 +851,7 @@ function renderStatePendingView() {
           <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span>
           <span class="badge badge-state">${r.state}</span>
           ${hasDupe ? '<span class="badge badge-duplicate ms-1">⚠️ Possible IC Duplicate</span>' : ''}
+          ${isRoReverted ? '<span class="badge bg-warning text-dark ms-1">RO Reverted</span>' : ''}
           <div class="text-muted small mt-1">Submitted: ${formatDateToYMD(r.timestamp, true)} | IC: ${r.icNo}</div>
         </div>
         <button class="btn btn-outline-primary btn-sm" id="toggle-btn-${cardKey}" type="button">View Details ▼</button>
