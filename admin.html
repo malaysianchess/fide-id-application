@@ -1675,6 +1675,13 @@ function submitState(rowIndex, status, isDupe) {
   const ic = record ? record.icNo : '';
   const fullName = record ? record.fullName : '';
   const timestamp = record ? record.timestamp : '';
+  const isRoOnBehalf = (currentData.user && currentData.user.role !== 'STATE_ADMIN');
+
+  if (isRoOnBehalf) {
+    const actionLabel = status === 'APPROVED' ? 'APPROVE' : 'REJECT';
+    if (!confirm(`⚠️ ON-BEHALF ACTION: Are you sure you want to ${actionLabel} "${fullName}" on behalf of State Admin?`)) return;
+    if (!confirm(`⚠️ FINAL CONFIRMATION: Confirm ${actionLabel} on behalf of State Admin?`)) return;
+  }
   
   if (status === 'APPROVED' && isDupe) {
     if (!confirm("⚠️ CAUTION: Duplicate IC detected!\nAre you sure you want to approve this application?")) return;
