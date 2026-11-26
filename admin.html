@@ -1190,7 +1190,7 @@ function renderRoPendingView() {
           <span class="badge badge-state">${r.state}</span>
           ${isPrechecked ? '<span class="badge badge-precheck ms-1">✔️ Pre-checked Tx Available</span>' : ''}
           ${hasDupe ? '<span class="badge badge-duplicate ms-1">⚠️ IC Duplicate</span>' : ''}
-          <div class="text-muted small mt-1">Submitted: ${formatDateToYMD(r.timestamp, true)} | IC: ${r.icNo}</div>
+          <div class="text-muted small mt-1">State OK: ${formatDateToYMD(r.stateActionTime, true)} | IC: ${r.icNo}</div>
         </div>
         <button class="btn btn-outline-primary btn-sm" id="toggle-btn-${cardKey}" type="button">View Details ▼</button>
       </div>
@@ -1265,9 +1265,8 @@ function renderRoPendingView() {
             </div>
           </div>
           
-          <div class="d-flex justify-content-end flex-wrap gap-2" id="btn-group-${r.rowIndex}">
-            <button class="btn btn-outline-warning text-dark" onclick="revertToStateAdmin(${r.rowIndex}, 'VERIFY_TAB')">Revert to State Admin</button>
-            <button class="btn btn-outline-danger" onclick="submitRo(${r.rowIndex}, 'REJECTED')">Reject Application</button>
+          <div class="d-flex justify-content-end" id="btn-group-${r.rowIndex}">
+            <button class="btn btn-outline-danger me-2" onclick="submitRo(${r.rowIndex}, 'REJECTED')">Reject Application</button>
             <button class="btn btn-success px-4" onclick="submitRo(${r.rowIndex}, 'APPROVED', ${hasDupe})">Verify & Approve</button>
           </div>
         </div>
@@ -1372,10 +1371,6 @@ function renderRoAssignmentView() {
             <div class="col-md-4" id="btn-group-${r.rowIndex}">
               <button class="btn btn-primary w-100 py-2" onclick="submitFide(${r.rowIndex})">Save FIDE ID</button>
             </div>
-          </div>
-          <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top" id="secondary-btn-group-${r.rowIndex}">
-            <button type="button" class="btn btn-outline-warning text-dark btn-sm" onclick="revertToStateAdmin(${r.rowIndex}, 'ASSIGN_TAB')">Revert to State Admin</button>
-            <button type="button" class="btn btn-outline-danger btn-sm" onclick="rejectFromAssignTab(${r.rowIndex})">Reject Application</button>
           </div>
         </div>
       </div>
@@ -1680,37 +1675,12 @@ function submitState(rowIndex, status, isDupe) {
   const ic = record ? record.icNo : '';
   const fullName = record ? record.fullName : '';
   const timestamp = record ? record.timestamp : '';
-  const isRoOnBehalf = (currentData.user && currentData.user.role !== 'STATE_ADMIN');
   
-  if (isRoOnBehalf) {
-    const actionLabel = status === 'APPROVED' ? 'APPROVE' : 'REJECT';
-    const step1 = await Swal.fire({
-      icon: 'warning',
-      title: `On-Behalf Action (${actionLabel})`,
-      html: `You are about to <strong>${actionLabel}</strong> <strong>${fullName}</strong> on behalf of <strong>${record?.state || 'State Admin'}</strong>.${isDupe && status === 'APPROVED' ? '<br><br><span class="text-danger fw-bold">⚠️ Warning: Duplicate IC detected!</span>' : ''}`,
-      showCancelButton: true,
-      confirmButtonText: 'Continue',
-      confirmButtonColor: status === 'APPROVED' ? '#198754' : '#dc3545'
-    });
-    if (!step1.isConfirmed) return;
-
-    const step2 = await Swal.fire({
-      icon: 'question',
-      title: 'Final Confirmation',
-      text: `Confirm ${actionLabel} on behalf of State Admin? This action will be logged under your RO account.`,
-      showCancelButton: true,
-      confirmButtonText: `Yes, ${actionLabel} Now`,
-      confirmButtonColor: status === 'APPROVED' ? '#198754' : '#dc3545'
-    });
-    if (!step2.isConfirmed) return;
-  } else {
-    // Standard confirmation for State Admin
-    if (status === 'APPROVED' && isDupe) {
-      if (!confirm("⚠️ CAUTION: Duplicate IC detected!\nAre you sure you want to approve this application?")) return;
-    }
-    if (status === 'REJECTED' && !remarks.trim()) {
-      if (!confirm("Reject without remarks? It is recommended to provide a rejection reason.")) return;
-    }
+  if (status === 'APPROVED' && isDupe) {
+    if (!confirm("⚠️ CAUTION: Duplicate IC detected!\nAre you sure you want to approve this application?")) return;
+  }
+  if (status === 'REJECTED' && !remarks.trim()) {
+    if (!confirm("Reject without remarks? It is recommended to provide a rejection reason.")) return;
   }
 
   const btnGroup = document.getElementById(`btn-group-${rowIndex}`);
@@ -1738,154 +1708,6 @@ function submitState(rowIndex, status, isDupe) {
   }, res => {
     if (!res.success) {
       alert("Error updating record: " + res.error);
-      fetchDashboardData();
-    }
-  });
-}
-
-  async function revertToStateAdmin(rowIndex, sourceTab) {
-  const token = getToken();
-  const record = (currentData.records || []).find(r => !r.isArchived && r.rowIndex === rowIndex);
-  if (!record) return;
-
-  // Double confirmation for Assign FIDE ID tab (single confirmation for Payment Verification tab)
-  if (sourceTab === 'ASSIGN_TAB') {
-    const step1 = await Swal.fire({
-      icon: 'warning',
-      title: 'Revert to State Admin?',
-      html: `This will reset both <strong>RO Status</strong> and <strong>State Admin Status</strong> for <strong>${record.fullName}</strong> back to <code>PENDING</code>.`,
-      showCancelButton: true,
-      confirmButtonText: 'Continue',
-      confirmButtonColor: '#ffc107'
-    });
-    if (!step1.isConfirmed) return;
-
-    const step2 = await Swal.fire({
-      icon: 'question',
-      title: 'Final Confirmation',
-      text: 'Are you sure you want to send this verified application back to the State Admin queue?',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, Revert to State',
-      confirmButtonColor: '#d39e00'
-    });
-    if (!step2.isConfirmed) return;
-  } else {
-    const confirmSingle = await Swal.fire({
-      icon: 'warning',
-      title: 'Revert to State Admin?',
-      text: `Send ${record.fullName} back to ${record.state} State Admin queue (sets State Status to PENDING)?`,
-      showCancelButton: true,
-      confirmButtonText: 'Yes, Revert',
-      confirmButtonColor: '#ffc107'
-    });
-    if (!confirmSingle.isConfirmed) return;
-  }
-
-  const remarks = (document.getElementById(`rorem-${rowIndex}`)?.value || record.roRemarks || '').trim();
-  const revertNote = remarks ? `[Reverted by RO] ${remarks}` : '[Reverted to State Admin by RO]';
-
-  const btnGroup = document.getElementById(`btn-group-${rowIndex}`);
-  if (btnGroup) btnGroup.innerHTML = `<span class="spinner-border spinner-border-sm text-warning"></span> Reverting...`;
-
-  removeCardLocally(rowIndex, () => {
-    const idx = currentData.records.findIndex(r => !r.isArchived && r.rowIndex === rowIndex);
-    if (idx !== -1) {
-      currentData.records[idx].stateStatus = 'PENDING';
-      currentData.records[idx].roStatus = 'PENDING';
-      currentData.records[idx].roRemarks = revertNote;
-    }
-  });
-
-  // Reset RO status if reverting from Assign Tab, then reset State status to PENDING
-  if (sourceTab === 'ASSIGN_TAB') {
-    callApi({
-      action: 'updateRoReview',
-      token: token,
-      rowIndex: rowIndex,
-      status: 'PENDING',
-      remarks: revertNote,
-      transactionNo: record.transactionNo || '',
-      ic: record.icNo,
-      fullName: record.fullName,
-      timestamp: record.timestamp
-    }, () => {});
-  }
-
-  callApi({
-    action: 'updateStateReview',
-    token: token,
-    rowIndex: rowIndex,
-    status: 'PENDING',
-    remarks: revertNote,
-    ic: record.icNo,
-    fullName: record.fullName,
-    timestamp: record.timestamp
-  }, res => {
-    if (!res.success) {
-      alert("Error reverting record: " + res.error);
-      fetchDashboardData();
-    }
-  });
-}
-
-// Reject application directly from the FIDE ID Assignment tab with double confirmation
-async function rejectFromAssignTab(rowIndex) {
-  const token = getToken();
-  const record = (currentData.records || []).find(r => !r.isArchived && r.rowIndex === rowIndex);
-  if (!record) return;
-
-  const step1 = await Swal.fire({
-    icon: 'warning',
-    title: 'Reject Application?',
-    html: `You are about to <strong>REJECT</strong> <strong>${record.fullName}</strong> (${record.state}) at the FIDE ID assignment stage.`,
-    input: 'text',
-    inputLabel: 'Rejection Reason / Remarks',
-    inputValue: record.roRemarks || '',
-    inputPlaceholder: 'Enter reason for rejection...',
-    showCancelButton: true,
-    confirmButtonText: 'Continue',
-    confirmButtonColor: '#dc3545'
-  });
-  if (!step1.isConfirmed) return;
-
-  const reason = (step1.value || '').trim();
-
-  const step2 = await Swal.fire({
-    icon: 'error',
-    title: 'Final Confirmation: Reject?',
-    text: `Confirm permanent rejection for ${record.fullName}?`,
-    showCancelButton: true,
-    confirmButtonText: 'Yes, Reject Application',
-    confirmButtonColor: '#dc3545'
-  });
-  if (!step2.isConfirmed) return;
-
-  const btnGroup = document.getElementById(`btn-group-${rowIndex}`);
-  if (btnGroup) btnGroup.innerHTML = `<span class="spinner-border spinner-border-sm text-danger"></span> Rejecting...`;
-
-  removeCardLocally(rowIndex, () => {
-    const idx = currentData.records.findIndex(r => !r.isArchived && r.rowIndex === rowIndex);
-    if (idx !== -1) {
-      currentData.records[idx].roStatus = 'REJECTED';
-      currentData.records[idx].roRemarks = reason;
-      currentData.records[idx].roActionTime = formatDateToYMD(new Date(), true);
-      currentData.records[idx].roReviewer = currentData.user.name;
-    }
-  });
-
-  callApi({
-    action: 'updateRoReview',
-    token: token,
-    rowIndex: rowIndex,
-    status: 'REJECTED',
-    remarks: reason,
-    transactionNo: record.transactionNo || '',
-    ic: record.icNo,
-    fullName: record.fullName,
-    timestamp: record.timestamp
-  }, res => {
-    if (!res.success) {
-      alert("Error rejecting record: " + res.error);
       fetchDashboardData();
     }
   });
