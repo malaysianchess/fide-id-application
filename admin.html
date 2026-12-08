@@ -971,7 +971,7 @@ function renderStateHistoryView() {
     <div class="record-card" id="card-${cardKey}">
       <div class="record-summary" onclick="toggleDetails('${cardKey}')">
         <div>
-          <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span> ${renderFoaBadge(r)}
+          <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span>${renderFoaBadge(r)}
           <span class="status-badge ${r.stateStatus === 'APPROVED' ? 'status-approved' : (r.stateStatus === 'REJECTED' ? 'status-rejected' : 'status-pending')} me-2">${r.stateStatus}</span>
           ${isRoApproved ? '<span class="badge bg-secondary me-1">RO Approved</span>' : ''}
           ${isArchived ? '<span class="badge bg-dark me-1">Archived</span>' : ''}
@@ -1096,7 +1096,7 @@ function renderRoPendingStateView() {
       <div class="record-summary" onclick="toggleDetails('${cardKey}')">
         <div>
           <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span>
-          <span class="badge badge-state me-1">${r.state}</span> ${renderFoaBadge(r)}
+          <span class="badge badge-state me-1">${r.state}</span>${renderFoaBadge(r)}
           ${hasPrecheckTx ? '<span class="badge badge-precheck me-1">✔️ Pre-checked Tx</span>' : '<span class="badge bg-secondary opacity-75 me-1">No Tx Pre-check</span>'}
           ${isAging ? '<span class="badge badge-aging me-1">⏰ Applied > 7 Days Ago</span>' : ''}
           ${hasDupe ? '<span class="badge badge-duplicate me-1">⚠️ Possible IC Duplicate</span>' : ''}
@@ -1213,7 +1213,7 @@ function renderRoPendingView() {
       <div class="record-summary" onclick="toggleDetails('${cardKey}')">
         <div>
           <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span>
-          <span class="badge badge-state">${r.state}</span> ${renderFoaBadge(r)}
+          <span class="badge badge-state">${r.state}</span>${renderFoaBadge(r)}
           ${isPrechecked ? '<span class="badge badge-precheck ms-1">✔️ Pre-checked Tx Available</span>' : ''}
           ${hasDupe ? '<span class="badge badge-duplicate ms-1">⚠️ IC Duplicate</span>' : ''}
           <div class="text-muted small mt-1">Submitted : ${formatDateToYMD(r.timestamp, true)} | IC: ${r.icNo}${renderPurposeSummary(r)}</div>
@@ -1332,7 +1332,7 @@ function renderRoAssignmentView() {
       <div class="record-summary" onclick="toggleDetails('${cardKey}')">
         <div>
           <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span>
-          <span class="badge badge-state">${r.state}</span> ${renderFoaBadge(r)}
+          <span class="badge badge-state">${r.state}</span>${renderFoaBadge(r)}
           <div class="text-muted small mt-1">Verified: ${formatDateToYMD(r.roActionTime, true)} | IC: ${r.icNo}${renderPurposeSummary(r)}</div>
         </div>
         <button class="btn btn-outline-primary btn-sm" id="toggle-btn-${cardKey}" type="button">View Details ▼</button>
@@ -1551,7 +1551,7 @@ function executeMasterSearch(page) {
         <div class="record-summary" onclick="toggleDetails('${cardKey}')">
           <div>
             <span class="fw-bold fs-6 text-dark me-2">${r.fullName}</span>
-            <span class="badge badge-state me-2">${r.state}</span> ${renderFoaBadge(r)}
+            <span class="badge badge-state me-2">${r.state}</span>${renderFoaBadge(r)}
             <span class="status-badge ${r.roStatus === 'APPROVED' ? 'status-approved' : (r.roStatus === 'REJECTED' ? 'status-rejected' : 'status-pending')} me-1">RO: ${r.roStatus}</span>
             ${r.assignedFideId ? `<span class="badge bg-dark">FIDE ID: ${r.assignedFideId}</span>` : ''}
             <div class="text-muted small mt-1">Submitted: ${formatDateToYMD(r.timestamp, true)} | IC: ${r.icNo}${renderPurposeSummary(r)}</div>
