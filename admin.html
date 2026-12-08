@@ -1393,7 +1393,7 @@ function renderRoAssignmentView() {
           <div class="row align-items-end g-2">
             <div class="col-md-8">
               <label class="form-label fw-semibold">Enter Assigned FIDE ID <span class="text-danger">*</span></label>
-              <input type="text" id="fide-${r.rowIndex}" class="form-control" placeholder="e.g. 5712345" value=${r.foa}>
+              <input type="text" id="fide-${r.rowIndex}" class="form-control" placeholder="e.g. 5712345" value=${r.foaId}>
             </div>
             <div class="col-md-4" id="btn-group-${r.rowIndex}">
               <button class="btn btn-primary w-100 py-2" onclick="submitFide(${r.rowIndex})">Save FIDE ID</button>
