@@ -384,6 +384,7 @@ let currentFilter = 'ALL';
 let currentStateFilter = 'ALL';
 let currentSearch = '';
 let masterCurrentPage = 1;
+let currentMasterRecords = [];
 
 let roPendingStateFilter = 'ALL';
 let roPendingStateSearch = '';
@@ -1531,6 +1532,7 @@ function executeMasterSearch(page) {
     }
 
     const list = res.records || [];
+    currentMasterRecords = list;
     masterCurrentPage = res.currentPage || 1;
     const totalPages = res.totalPages || 1;
     const totalMatches = res.totalMatches || 0;
@@ -1611,6 +1613,31 @@ function executeMasterSearch(page) {
               </div>
             </div>
           </div>
+          
+          ${!r.isArchived ? `
+          <div class="bg-white p-3 border rounded">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <h6 class="fw-bold text-secondary mb-0">RO Actions</h6>
+                <small class="text-muted">Update RO remarks${(r.roStatus === 'REJECTED' || r.stateStatus === 'REJECTED') ? ' or revert this rejected application back to pending' : ''}.</small>
+              </div>
+              <div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="editMasterRoRemarks(${idx})">
+                  Edit RO Remarks
+                </button>
+                ${(r.roStatus === 'REJECTED' || r.stateStatus === 'REJECTED') ? `
+                  <button type="button" class="btn btn-outline-warning text-dark btn-sm" onclick="revertRejectedFromMaster(${idx})">
+                    Revert Rejected Application
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+          ` : `
+          <div class="alert alert-secondary py-2 px-3 small mb-0">
+            🔒 <strong>Archived Record:</strong> Remarks editing and status revert are disabled for archived applications.
+          </div>
+          `}
         </div>
       </div>`;
     });
@@ -1901,6 +1928,7 @@ function submitRo(rowIndex, status, isDupe) {
   const timestamp = record ? record.timestamp : '';
   
   if (status === 'APPROVED') {
+    
     if (!tx.trim()) {
       alert("Please enter the Payment Transaction Number before approving.");
       return;
@@ -1924,7 +1952,11 @@ function submitRo(rowIndex, status, isDupe) {
       source: 'Active'
     };
   }
-
+  if (status === 'REJECTED' && !remarks.trim()) {
+    if (!confirm("Reject without remarks? It is recommended to provide a rejection reason.")) {
+      return;
+    }
+  }
   const btnGroup = document.getElementById(`btn-group-${rowIndex}`);
   if (btnGroup) btnGroup.innerHTML = `<span class="spinner-border spinner-border-sm text-primary"></span> Updating database...`;
 
@@ -1997,6 +2029,153 @@ function submitFide(rowIndex) {
       fetchDashboardData();
     }
   });
+}
+  function editMasterRoRemarks(idx) {
+  const token = getToken();
+  const r = currentMasterRecords[idx];
+  if (!r || r.isArchived) return;
+
+  Swal.fire({
+    title: 'Edit RO Remarks',
+    text: `Applicant: ${r.fullName}`,
+    input: 'text',
+    inputValue: r.roRemarks || '',
+    inputPlaceholder: 'Enter updated Rating Officer remarks...',
+    showCancelButton: true,
+    confirmButtonText: 'Save Remarks',
+    confirmButtonColor: '#0d6efd',
+    showLoaderOnConfirm: true,
+    preConfirm: (val) => (val || '').trim()
+  }).then((result) => {
+    if (!result.isConfirmed) return;
+    const newRemarks = result.value;
+
+    callApi({
+      action: 'updateRoReview',
+      token: token,
+      rowIndex: r.rowIndex,
+      status: r.roStatus,
+      remarks: newRemarks,
+      transactionNo: r.transactionNo || '',
+      ic: r.icNo,
+      fullName: r.fullName,
+      timestamp: r.timestamp
+    }, res => {
+      if (!res || !res.success) {
+        Swal.fire('Error', (res && res.error) ? res.error : 'Failed to update remarks.', 'error');
+        return;
+      }
+
+      r.roRemarks = newRemarks;
+      const activeRec = (currentData.records || []).find(x => !x.isArchived && x.rowIndex === r.rowIndex);
+      if (activeRec) activeRec.roRemarks = newRemarks;
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Remarks Updated',
+        timer: 1200,
+        showConfirmButton: false
+      });
+
+      executeMasterSearch(masterCurrentPage);
+    }, err => {
+      Swal.fire('Connection Error', err.message, 'error');
+    });
+  });
+}
+
+function revertRejectedFromMaster(idx) {
+  const token = getToken();
+  const r = currentMasterRecords[idx];
+  if (!r || r.isArchived) return;
+
+  const isRoRejected = (r.roStatus === 'REJECTED');
+  const isStateRejected = (r.stateStatus === 'REJECTED');
+
+  if (!isRoRejected && !isStateRejected) {
+    alert("This application is not currently rejected.");
+    return;
+  }
+
+  const targetStage = isRoRejected ? 'Payment & Verification (RO Status → PENDING)' : 'State Admin Queue (State Status → PENDING)';
+  if (!confirm(`⚠️ Revert rejected application "${r.fullName}" (${r.state}) back to ${targetStage}?`)) {
+    return;
+  }
+
+  const revertNote = r.roRemarks
+    ? `[Reverted by RO] ${r.roRemarks}`
+    : '[Reverted from Rejected by RO]';
+
+  if (isRoRejected) {
+    callApi({
+      action: 'updateRoReview',
+      token: token,
+      rowIndex: r.rowIndex,
+      status: 'PENDING',
+      remarks: revertNote,
+      transactionNo: r.transactionNo || '',
+      ic: r.icNo,
+      fullName: r.fullName,
+      timestamp: r.timestamp
+    }, res => {
+      if (!res || !res.success) {
+        alert("Error reverting application: " + ((res && res.error) || 'Unknown error'));
+        return;
+      }
+
+      r.roStatus = 'PENDING';
+      r.roRemarks = revertNote;
+      const activeRec = (currentData.records || []).find(x => !x.isArchived && x.rowIndex === r.rowIndex);
+      if (activeRec) {
+        activeRec.roStatus = 'PENDING';
+        activeRec.roRemarks = revertNote;
+      }
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Reverted to Pending',
+        text: 'The application is back in Payment & Verification.',
+        timer: 1500,
+        showConfirmButton: false
+      });
+
+      executeMasterSearch(masterCurrentPage);
+    }, err => {
+      alert("Connection error: " + err.message);
+    });
+  } else {
+    callApi({
+      action: 'updateStateReview',
+      token: token,
+      rowIndex: r.rowIndex,
+      status: 'PENDING',
+      remarks: revertNote,
+      ic: r.icNo,
+      fullName: r.fullName,
+      timestamp: r.timestamp
+    }, res => {
+      if (!res || !res.success) {
+        alert("Error reverting application: " + ((res && res.error) || 'Unknown error'));
+        return;
+      }
+
+      r.stateStatus = 'PENDING';
+      const activeRec = (currentData.records || []).find(x => !x.isArchived && x.rowIndex === r.rowIndex);
+      if (activeRec) activeRec.stateStatus = 'PENDING';
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Reverted to State Admin',
+        text: 'The application is back in the State Admin pending queue.',
+        timer: 1500,
+        showConfirmButton: false
+      });
+
+      executeMasterSearch(masterCurrentPage);
+    }, err => {
+      alert("Connection error: " + err.message);
+    });
+  }
 }
 </script>
 </body>
